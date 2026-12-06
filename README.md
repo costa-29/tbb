@@ -10,13 +10,3 @@ Trust Bongo Builders is a modern, full-stack marketplace platform connecting cli
 *   **Randomized Marketplace:** The homepage dynamically rotates through registered professionals to give everyone fair visibility.
 *   **Secure File Serving:** National IDs are stored outside the public directory and are only accessible via a secure API route that verifies the Admin's JWT token.
 
-## 🛠️ Tech Stack
-
-*   **Framework:** [Next.js 16](https://nextjs.org/) (App Router, Turbopack)
-*   **Database:** [PostgreSQL](https://www.postgresql.org/) (hosted on Neon)
-*   **ORM:** [Prisma 7](https://www.prisma.io/)
-*   **Authentication:** JWT (JSON Web Tokens) stored in HTTP-Only cookies, hashed with `bcryptjs`.
-*   **Styling:** [Bootstrap 5](https://getbootstrap.com/)
-*   **Email:** [Nodemailer](https://nodemailer.com/) (SMTP via Gmail App Passwords)
-
-
