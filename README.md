@@ -19,27 +19,4 @@ Trust Bongo Builders is a modern, full-stack marketplace platform connecting cli
 *   **Styling:** [Bootstrap 5](https://getbootstrap.com/)
 *   **Email:** [Nodemailer](https://nodemailer.com/) (SMTP via Gmail App Passwords)
 
-## 📂 Project Structure
 
-This is a monorepo containing:
-*   `web/`: The Next.js frontend and API routes.
-*   `packages/db/`: The Prisma database schema and configuration.
-
-## ⚙️ Environment Variables
-
-To run this project, create a `.env` file inside the `web/` directory and add the following:
-
-```env
-# Database
-DATABASE_URL="postgresql://user:password@host/db_name"
-
-# Auth
-JWT_SECRET="your_super_secret_jwt_key"
-
-# Email (SMTP)
-SMTP_HOST="smtp.gmail.com"
-SMTP_PORT="587"
-SMTP_SECURE="false"
-SMTP_USER="your.email@gmail.com"
-SMTP_PASS="your_16_letter_app_password"
-EMAIL_FROM="Trust Bongo Builders <your.email@gmail.com>"
