@@ -1,0 +1,354 @@
+generator client {
+  provider = "prisma-client"
+  output   = "../../../web/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+// ───────────────────────────── ENUMS ─────────────────────────────
+
+enum Role {
+  CLIENT
+  BUILDER
+  SUPPLIER
+  ADMIN
+}
+
+enum LanguagePref {
+  EN
+  SW
+}
+
+enum PricingModel {
+  DAILY
+  CONTRACT
+  BOTH
+}
+
+enum ProjectStatus {
+  DRAFT
+  OPEN
+  MATCHING
+  IN_PROGRESS
+  COMPLETED
+  CANCELLED
+}
+
+enum MatchSource {
+  SMART
+  MANUAL
+}
+
+enum MatchStatus {
+  SUGGESTED
+  INVITED
+  ACCEPTED
+  DECLINED
+}
+
+enum BookingStatus {
+  PENDING
+  CONFIRMED
+  ACTIVE
+  COMPLETED
+  CANCELLED
+}
+
+enum OrderStatus {
+  PENDING
+  CONFIRMED
+  DISPATCHED
+  DELIVERED
+  CANCELLED
+}
+
+enum PaymentProvider {
+  MPESA
+  TIGO_PESA
+  AIRTEL_MONEY
+  HALOPESA
+}
+
+enum PaymentStatus {
+  PENDING
+  SUCCESS
+  FAILED
+  REFUNDED
+}
+
+// ───────────────────────────── USERS ─────────────────────────────
+
+model User {
+  id            String       @id @default(uuid())
+  email         String       @unique
+  passwordHash  String
+  role          Role
+  fullName      String
+  phone         String?
+  languagePref  LanguagePref @default(EN)
+  emailVerified Boolean      @default(false)
+  isActive      Boolean      @default(true)
+  createdAt     DateTime     @default(now())
+  updatedAt     DateTime     @updatedAt
+
+  builderProfile  BuilderProfile?
+  supplierProfile SupplierProfile?
+
+  clientProjects   Project[]       @relation("ClientProjects")
+  builderBookings  Booking[]       @relation("BuilderBookings")
+  clientRequests   Booking[]       @relation("ClientRequests")
+  supplierOrders   MaterialOrder[] @relation("SupplierOrders")
+  clientOrders     MaterialOrder[] @relation("ClientOrders")
+  matches          BuilderMatch[]  @relation("BuilderMatches")
+  paymentsSent     Payment[]       @relation("PaymentsSent")
+  paymentsReceived Payment[]       @relation("PaymentsReceived")
+  reviewsWritten   Review[]        @relation("ReviewsWritten")
+  reviewsReceived  Review[]        @relation("ReviewsReceived")
+  notifications    Notification[]
+
+  supplierMaterials Material[]     @relation("SupplierMaterials")
+  builderWorks      BuilderWork[]  @relation("BuilderWorks")
+
+  @@index([role])
+}
+
+model BuilderProfile {
+  id              String       @id @default(uuid())
+  userId          String       @unique
+  specialties     String[]
+  serviceAreas    String[]
+  yearsExperience Int          @default(0)
+  bio             String?
+  pricingModel    PricingModel @default(DAILY)
+  dayRate         Int?
+  minContractRate Int?
+  contractTerms   String?
+  avgRating       Float        @default(0)
+  reviewCount     Int          @default(0)
+  isVerified      Boolean      @default(false)
+  portfolioImages String[]
+  profileImage    String?
+  nationalIdUrl   String?      
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model SupplierProfile {
+  id                String  @id @default(uuid())
+  userId            String  @unique
+  companyName       String
+  materialsSupplied String[]
+  deliveryAreas     String[]
+  isVerified        Boolean @default(false)
+  materialPrices    Json?
+  deliveryPolicy    String?
+  coverImage        String?
+  businessLocation  String?
+  nationalIdUrl     String?      // ← NEW: Stores the uploaded NIDA image URL
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+// ───────────────────────────── NEW MODELS ─────────────────────────────
+
+model Material {
+  id         String   @id @default(uuid())
+  supplierId String
+  name       String
+  price      Int
+  image      String?
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  supplier User @relation("SupplierMaterials", fields: [supplierId], references: [id], onDelete: Cascade)
+
+  @@index([supplierId])
+}
+
+model BuilderWork {
+  id        String   @id @default(uuid())
+  builderId String
+  title     String
+  imageUrl  String
+  createdAt DateTime @default(now())
+
+  builder User @relation("BuilderWorks", fields: [builderId], references: [id], onDelete: Cascade)
+
+  @@index([builderId])
+}
+
+// ───────────────────────────── PROJECTS ─────────────────────────────
+
+model Project {
+  id          String        @id @default(uuid())
+  clientId    String
+  title       String
+  description String?
+  location    String
+  budgetMin   Int?
+  budgetMax   Int?
+  startDate   DateTime?
+  endDate     DateTime?
+  status      ProjectStatus @default(DRAFT)
+  createdAt   DateTime      @default(now())
+  updatedAt   DateTime      @updatedAt
+
+  client   User           @relation("ClientProjects", fields: [clientId], references: [id])
+  matches  BuilderMatch[]
+  bookings Booking[]
+  orders   MaterialOrder[]
+  reviews  Review[]
+
+  @@index([clientId])
+  @@index([status])
+}
+
+model BuilderMatch {
+  id        String      @id @default(uuid())
+  projectId String
+  builderId String
+  score     Float       @default(0)
+  source    MatchSource
+  status    MatchStatus @default(SUGGESTED)
+  createdAt DateTime    @default(now())
+
+  project Project @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  builder User    @relation("BuilderMatches", fields: [builderId], references: [id])
+
+  @@unique([projectId, builderId])
+  @@index([projectId])
+  @@index([builderId])
+}
+
+model Booking {
+  id              String        @id @default(uuid())
+  projectId       String?
+  clientId        String?       
+  builderId       String
+  pricingType     PricingModel  @default(DAILY)
+  agreedRate      Int           @default(0)
+  estimatedDays   Int?
+  quotedAmount    Int?
+  quoteNotes      String?
+  startDate       DateTime?
+  endDate         DateTime?
+  status          BookingStatus @default(PENDING)
+  message         String?
+  referenceImages String[]      @default([])
+
+  guestName       String?
+  guestEmail      String?
+  guestPhone      String?
+  guestLocation   String?
+
+  isViewed           Boolean   @default(false)
+  confirmationSentAt DateTime?              
+  emailMessageId     String?                
+
+  createdAt       DateTime      @default(now())
+  updatedAt       DateTime      @updatedAt
+
+  project  Project?  @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  client   User?     @relation("ClientRequests", fields: [clientId], references: [id]) 
+  builder  User      @relation("BuilderBookings", fields: [builderId], references: [id])
+  payments Payment[]
+  review   Review?                         
+
+  @@index([projectId])
+  @@index([builderId, status])             
+  @@index([clientId])
+  @@index([guestPhone])                    
+}
+
+// ───────────────────────────── MATERIALS ─────────────────────────────
+
+model MaterialOrder {
+  id              String      @id @default(uuid())
+  reference       String?     @unique @default(uuid())
+  projectId       String?
+  clientId        String?
+  supplierId      String
+  items           Json
+  totalAmount     Int
+  deliveryAddress String
+  clientPhone     String?
+  clientName      String?
+  status          OrderStatus @default(PENDING)
+  createdAt       DateTime    @default(now())
+  updatedAt       DateTime    @updatedAt
+
+  project  Project?  @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  client   User?     @relation("ClientOrders", fields: [clientId], references: [id])
+  supplier User      @relation("SupplierOrders", fields: [supplierId], references: [id])
+  payments Payment[]
+
+  @@index([projectId])
+  @@index([supplierId])
+  @@index([clientId])
+}
+
+// ───────────────────────────── PAYMENTS ─────────────────────────────
+
+model Payment {
+  id              String          @id @default(uuid())
+  reference       String          @unique
+  payerId         String?         
+  payerPhone      String?         
+  payeeId         String
+  amount          Int
+  currency        String          @default("TZS")
+  provider        PaymentProvider
+  providerRef     String?
+  status          PaymentStatus   @default(PENDING)
+  bookingId       String?
+  materialOrderId String?
+  createdAt       DateTime        @default(now())
+  updatedAt       DateTime        @updatedAt
+
+  payer         User?          @relation("PaymentsSent", fields: [payerId], references: [id]) 
+  payee         User           @relation("PaymentsReceived", fields: [payeeId], references: [id])
+  booking       Booking?       @relation(fields: [bookingId], references: [id])
+  materialOrder MaterialOrder? @relation(fields: [materialOrderId], references: [id])
+
+  @@index([payerId])
+  @@index([payerPhone])                    
+  @@index([payeeId])
+  @@index([status])
+}
+
+// ───────────────────────────── REVIEWS ─────────────────────────────
+
+model Review {
+  id           String   @id @default(uuid())
+  authorId     String
+  targetUserId String
+  projectId    String?
+  bookingId    String?  @unique            
+  rating       Int
+  comment      String?
+  createdAt    DateTime @default(now())
+
+  author     User     @relation("ReviewsWritten", fields: [authorId], references: [id])
+  targetUser User     @relation("ReviewsReceived", fields: [targetUserId], references: [id])
+  project    Project? @relation(fields: [projectId], references: [id])
+  booking    Booking? @relation(fields: [bookingId], references: [id]) 
+
+  @@index([targetUserId])
+}
+
+// ───────────────────────────── NOTIFICATIONS ─────────────────────────────
+
+model Notification {
+  id        String   @id @default(uuid())
+  userId    String
+  type      String
+  payload   Json?
+  isRead    Boolean  @default(false)
+  createdAt DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, isRead])
+}
